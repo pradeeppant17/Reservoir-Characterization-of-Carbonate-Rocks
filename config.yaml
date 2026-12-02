@@ -1,0 +1,133 @@
+# ==============================================================================
+# AI-Based Reservoir Characterization of Carbonate Rocks
+# Centralized Pipeline Configuration (Costa Gomes / Synthetic & Mukta Field Ready)
+# ==============================================================================
+
+project:
+  name: "AI-Based Reservoir Characterization of Carbonate Rocks"
+  seed: 42
+  field_name: "Carbonate Platform Benchmark (Mukta-Compatible)"
+
+paths:
+  wells_dir: "data/raw/wells"
+  seismic_dir: "data/raw/seismic"
+  segy_filename: "carbonate_3d.sgy"
+  well_headers_filename: "well_headers.csv"
+  horizons_filename: "horizons.csv"
+  processed_dir: "data/processed"
+  figures_dir: "outputs/figures"
+  metrics_dir: "outputs/metrics"
+  costa_gomes_repo_api: "https://api.github.com/repos/Philliec459/Characterization-in-Geolog-of-a-New-Open-Source-Carbonate-Reservoir-Benchmarking-Case-Study-by-Costa/contents"
+
+# Standardized curve mnemonics & flexible aliases for drop-in field .LAS files
+mnemonics:
+  DEPT: ["DEPT", "DEPTH", "MD", "TVD", "Z"]
+  GR: ["GR", "GAMMA", "GRC", "SGR", "CGR", "GR_EDTC"]
+  RHOB: ["RHOB", "RHOZ", "DEN", "ZDEN", "BDEN"]
+  NPHI: ["NPHI", "TNPH", "NPOR", "PHIN", "CNL", "NPHI_LS"]
+  DT: ["DT", "DTC", "DTCO", "AC", "SONIC", "DT4P"]
+  RT: ["RT", "ILD", "LLD", "RDEEP", "RESD", "AT90", "HDRS", "RILD"]
+  PEF: ["PEF", "PE", "PEFZ"]
+  CALI: ["CALI", "CAL", "HCAL"]
+  CORE_POR: ["CORE_POR", "CPOR", "PHIC", "POR_CORE"]
+  CORE_PERM: ["CORE_PERM", "CPERM", "PERMC", "K_CORE", "PERM_CORE"]
+  FACIES: ["FACIES", "ELECTROFACIES", "LITH", "FACIES_CORE"]
+  TWT: ["TWT", "TIME", "TWT_MS"]
+
+null_values:
+  - -999.25
+  - -999.0
+  - -9999.0
+  - -9999.25
+
+petrophysics:
+  # Matrix and Fluid parameters for Carbonates
+  rho_ma_calcite: 2.71      # g/cc (Limestone)
+  rho_ma_dolomite: 2.87     # g/cc (Dolomite)
+  rho_shale: 2.58           # g/cc
+  rho_fluid: 1.05           # g/cc (Brine / mud filtrate)
+  dt_ma_calcite: 47.6       # us/ft (Limestone ~ 6400 m/s)
+  dt_ma_dolomite: 43.5      # us/ft (Dolomite ~ 7000 m/s)
+  dt_fluid: 189.0           # us/ft (Fluid ~ 1612 m/s)
+  dt_shale: 95.0            # us/ft
+  
+  # Gamma Ray Vshale thresholds (auto-percentile fallback if null)
+  gr_clean_percentile: 5.0
+  gr_shale_percentile: 95.0
+  vsh_method: "larionov_old"  # "linear" or "larionov_old" (Mesozoic/Paleogene carbonates)
+
+  # Archie & Carbonate Variable Cementation (m) Parameters
+  archie_a: 1.0
+  archie_m_base: 2.0
+  archie_m_vug_coeff: 2.2   # Variable m = m_base + coeff * SPI (accounts for vuggy/moldic pores)
+  archie_m_min: 1.75
+  archie_m_max: 2.65
+  archie_n: 2.0
+  rw: 0.035                 # Formation water resistivity (Ohm.m) at formation temp
+
+  # Physical bounds
+  phi_max: 0.45
+  n_facies: 4
+  facies_names:
+    0: "Shale Caprock"
+    1: "Tight Micritic Limestone"
+    2: "Dolomitized Packstone"
+    3: "Porous Oolitic/Vuggy Shoal"
+
+well_tie:
+  dt_ms: 2.0                # Seismic sample rate (ms)
+  wavelet_length_ms: 128.0  # Extracted wavelet duration (ms)
+  ricker_freq_hz: 35.0      # Reference dominant frequency (Hz)
+  wiener_reg: 0.05          # Damping factor for deterministic Wiener wavelet extraction
+  search_Radius_traces: 1   # Composite trace neighborhood around well (inline/xline)
+  max_shift_ms: 16.0        # Maximum bulk shift allowed during correlation alignment
+
+seismic_attributes:
+  rms_window_ms: 18.0       # Sliding window for RMS & Energy
+  glcm_window_samples: 7    # Vertical window for carbonate texture chaos/variance
+  freq_max_hz: 120.0        # Clipping bound for instantaneous frequency
+
+seismic_inversion:
+  lfm_cutoff_hz: 10.0       # Low-pass Butterworth filter cutoff for Low-Frequency Model (Hz)
+  lfm_filter_order: 3
+  idw_power: 2.0            # Inverse Distance Weighting power for horizon-guided interpolation
+  alpha_prior: 0.18         # Tikhonov damping weight on LFM prior (L2 model norm)
+  beta_smooth: 0.08         # Tikhonov first/second difference vertical smoothness weight
+  max_iterations: 150
+
+ml:
+  seed: 42
+  max_selected_attributes: 6
+  rf_params:
+    n_estimators: 60
+    max_depth: 9
+    min_samples_leaf: 3
+    random_state: 42
+    n_jobs: 1
+  xgb_params:
+    n_estimators: 60
+    max_depth: 4
+    learning_rate: 0.08
+    subsample: 0.85
+    colsample_bytree: 0.85
+    random_state: 42
+    n_jobs: 1
+    tree_method: "hist"
+  lgbm_params:
+    n_estimators: 60
+    max_depth: 5
+    num_leaves: 23
+    learning_rate: 0.08
+    subsample: 0.85
+    colsample_bytree: 0.85
+    random_state: 42
+    verbose: -1
+    n_jobs: 1
+
+synthetic_benchmark:
+  n_ilines: 20
+  n_xlines: 40
+  n_samples: 220
+  dt_ms: 2.0
+  twt_start_ms: 1000.0
+  snr_db: 14.0
